@@ -21,7 +21,7 @@ with sync_playwright() as p:
     assert page.get_by_text('One completed day counts once.').is_visible()
     assert page.get_by_label('Repeat every').is_visible()
     page.goto('http://127.0.0.1:3187/goal/dashboard',wait_until='networkidle',timeout=90000)
-    assert page.get_by_text('2027 goals',exact=True).is_visible()
+    assert page.get_by_role('heading',name='Your priorities',exact=True).is_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.screenshot(path=f'/tmp/goal-today-{label}.png',full_page=True)
     assert not errors, errors

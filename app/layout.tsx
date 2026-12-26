@@ -1,19 +1,8 @@
 import type { Metadata, Viewport } from 'next'
-import { Figtree, Space_Grotesk } from 'next/font/google'
 import { PwaUpdateToast } from '@/components/pwa-update-toast'
 import { brand } from '@/lib/config/brand'
 import { getBasePath } from '@/lib/supabase/env'
 import './globals.css'
-
-const sans = Figtree({
-  subsets: ['latin'],
-  variable: '--font-sans',
-})
-
-const display = Space_Grotesk({
-  subsets: ['latin'],
-  variable: '--font-display',
-})
 
 // Next 14 metadata does not reliably prefix absolute `/…` icon/manifest hrefs
 // with `basePath`, so include it explicitly (same helper as middleware).
@@ -43,7 +32,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f8f6f1' },
+    { media: '(prefers-color-scheme: light)', color: '#f7f4eb' },
     { media: '(prefers-color-scheme: dark)', color: '#0f1715' },
   ],
 }
@@ -51,7 +40,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${sans.variable} ${display.variable} font-sans`}>
+      <body className="font-sans">
         {children}
         <PwaUpdateToast />
       </body>

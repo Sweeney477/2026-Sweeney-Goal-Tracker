@@ -1,0 +1,12 @@
+# Editorial planner design QA — 2026-12-26
+
+Selected target: Option 1, a warm ivory, forest-green editorial planner with a serif Today headline, week strip, three priorities and direct Log actions. Compared the selected mockup with actual 390×844 and 1440×1000 browser captures. The desktop adapts to a two-column layout with actual existing health tools on the right. The mobile design keeps a flat, labelled five-item nav including More to preserve existing project, meal, workout, photo and settings routes. The light background is flat rather than textured for legibility and performance. Header retains working theme/account controls rather than adding nonfunctional search or calendar icons.
+
+- Main visual hierarchy, legible labels, restrained borders, current day highlight and goal count verified on mobile and desktop. No horizontal scroll or browser page errors. The fixed nav remains at the viewport bottom; lower health tools are scrollable.
+- Direct goal log opens a native labelled dialog; a count reading saves, shows 1/4 days, survives reload and appears in a second fictional browser context. Saving the same day again keeps 1/4, and cancelling another goal's dialog makes no changes. This uses **local-only fixture storage**, not a real database. No production data was accessed.
+- New measurable-goal editor controls still render and switch modes at both widths. Earlier feature paths are retained via the secondary nav and health logs panel.
+- Correct short opening/closing week label and unscored percentage are unit-tested; the true count is retained. The complete weekly review synchronization and live RLS integration remain separate release gates.
+- Eight unit tests, TypeScript and lint pass (existing warnings). Local Playwright scripts: scripts/test-editorial-visual.py and scripts/test-goal-visual.py. Run local dev with NEXT_PUBLIC_VISUAL_REVIEW=1 VISUAL_REVIEW_DATE=2027-01-04; mock auth/date and data are guarded against production.
+- P3: the reference uses decorative paper grain and larger typography; implementation favors native system fonts and a smaller serif scale so all three priority logs remain usable on mobile. Native dark-mode palette is retained. Full authenticated mobile, accessibility and staging regression test remains required before production.
+
+final result: passed (editorial design and local fictional interaction only; production readiness not established)

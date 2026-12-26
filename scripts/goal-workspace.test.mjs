@@ -53,3 +53,15 @@ test('new definitions distinguish qualitative, accumulating, and decreasing outc
   assert.equal(calculateMetricProgress(getMetric({...row,start_date:'2027-01-01'}),[{date:'2027-01-03',value:90}],'2027-01-03').percent,50)
   assert.throws(() => serializeMetric({...emptyMetric,mode:'sum',target:'0',unit:'units'}))
 })
+
+test('calendar week tracks local calendar dates and partial first weeks are not full target failures', async () => {
+  const { editorialWeek, partialWeeklyPeriod } = await import('../lib/goals/editorial-week.ts')
+  const m = {mode:'count',period:'week',target:4,start:'2027-01-01'}
+  assert.deepEqual(editorialWeek('2027-01-01').map(d=>d.key), ['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03'])
+  assert.equal(partialWeeklyPeriod(m,'2027-01-03'),'opening')
+  assert.equal(partialWeeklyPeriod(m,'2027-01-04'),null)
+  assert.equal(partialWeeklyPeriod({...m,end:'2027-01-06'},'2027-01-08'),'closing')
+  const readings = [1,2,3].map(d=>({date:`2027-01-0${d}`,value:1}))
+  assert.equal(calculateMetricProgress(m,readings,'2027-01-03').actual,3)
+  assert.equal(calculateMetricProgress(m,readings,'2027-01-04').actual,null)
+})

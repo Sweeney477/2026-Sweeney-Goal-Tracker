@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import { WeightChart } from '@/components/weight-chart'
 import { SoftCard } from '@/components/soft-ui'
+import { EditorialToday } from '@/components/dashboard/editorial-today'
 import { TodayRoutine, type TodayActivityCard } from '@/components/dashboard/today-routine'
 import { calculateDailyStreak } from '@/lib/checkins/streak'
 import { buildDailyWinChecklist } from '@/lib/checkins/domain'
@@ -16,10 +17,9 @@ import { toneFromPastel } from '@/components/soft-ui'
 import { normalizeUnits, weightUnitLabel } from '@/lib/units'
 import { formatLocalDay, localDayKey, resolveTimezone } from '@/lib/dates'
 import {
-  isLocalSunday,
   ritualWeekStart,
 } from '@/lib/review/weekly-ritual'
-import { isVisualReview } from '@/lib/supabase/visual-mock'
+import { isVisualReview, visualReviewDate } from '@/lib/supabase/visual-mock'
 
 function firstName(user: { email?: string | null; user_metadata?: Record<string, unknown> }) {
   const meta = (user.user_metadata?.full_name || user.user_metadata?.name || '') as string
@@ -48,13 +48,13 @@ export default async function DashboardPage({
     .maybeSingle()
 
   const timeZone = resolveTimezone(profile?.timezone)
-  const today = localDayKey(timeZone)
+  const today = visualReviewDate() || localDayKey(timeZone)
   const workspaceYear = workspaceYearForDay(today)
   const weekStart = ritualWeekStart(today, timeZone)
   const yesterday = yesterdayDayKey(timeZone, today)
   /** Visual-review only: `?demo=sunday` forces the Sunday Review hero for screenshots. */
   const isSunday =
-    isLocalSunday(timeZone) ||
+    new Date(today+'T12:00:00Z').getUTCDay() === 0 ||
     (isVisualReview() && searchParams?.demo === 'sunday')
   const streakDef = streakTracker()
   const streakType = streakDef?.checkinType ?? 'weight'
@@ -229,7 +229,7 @@ export default async function DashboardPage({
     }
   })
 
-  const activeGoals = await Promise.all(selectWorkspaceGoals(goals || [], workspaceYear).slice(0, 3).map(async (goal) => ({
+  const activeGoals = await Promise.all(selectWorkspaceGoals(goals || [], workspaceYear).map(async (goal) => ({
     ...goal,
     progress: await measuredProgress(supabase, goal, today),
   })))
@@ -242,15 +242,20 @@ export default async function DashboardPage({
   }
 
   return (
-    <div className="space-y-6 md:space-y-8">
-      <TodayRoutine
+    <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start">
+      <EditorialToday name={name} today={today} year={workspaceYear} goals={activeGoals} />
+      <aside aria-label="Additional activity" className="space-y-5 lg:border-l lg:border-border lg:pl-7">
+        <details className="rounded-xl border border-border p-4" open={searchParams?.demo==='sunday' && isVisualReview() ? true : undefined}>
+          <summary className="cursor-pointer text-sm font-semibold text-brand">Health &amp; activity logs</summary>
+          <div className="mt-4 space-y-5">
+            <TodayRoutine
         name={name}
         userId={user.id}
         timeZone={timeZone}
         today={today}
         weekStart={weekStart}
         isSunday={isSunday}
-        dayLabel={formatLocalDay(timeZone, 'long')}
+        dayLabel={formatLocalDay(timeZone, 'long',new Date(today+'T12:00:00Z'))}
         units={units}
         streak={streak}
         checklistLength={checklist.length}
@@ -258,61 +263,9 @@ export default async function DashboardPage({
         suggestions={suggestions}
         catchUp={catchUp}
       />
-
-      {/* Current workspace goals */}
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-lg font-semibold tracking-tight">{workspaceYear} goals</h2>
-          <Link href="/goals" className="text-sm font-medium text-brand">
-            View all
-          </Link>
-        </div>
-
-        {activeGoals.length === 0 ? (
-          <SoftCard className="px-5 py-8 text-center">
-            <div className="font-display text-base font-semibold">Your fresh start</div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Choose a goal when you’re ready. Earlier goals remain in History.
-            </p>
-            <Link
-              href="/goals/new"
-              className="mt-4 inline-flex h-10 items-center justify-center rounded-full bg-brand px-4 text-sm font-medium text-brand-foreground"
-            >
-              Create goal
-            </Link>
-          </SoftCard>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {activeGoals.slice(0, 3).map((goal) => (
-              <div
-                key={goal.id}
-                className="rounded-xl border border-border bg-card p-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold">{goal.title}</div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">{goal.progress.outcomeLabel}</div>
-                  </div>
-                  {goal.progress.outcomePercent != null ? (
-                    <div className="font-display text-lg font-semibold text-brand">
-                      {goal.progress.outcomePercent}%
-                    </div>
-                  ) : null}
-                </div>
-                {goal.progress.outcomePercent != null ? (
-                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-brand"
-                      style={{ width: `${goal.progress.outcomePercent}%` }}
-                    />
-                  </div>
-                ) : null}
-              </div>
-            ))}
           </div>
-        )}
-      </section>
-      <section aria-label="Health trend">
+        </details>
+        <section aria-label="Health trend">
         <SoftCard className="rounded-xl p-4">
           <div className="flex items-center justify-between">
             <div>
@@ -330,7 +283,7 @@ export default async function DashboardPage({
           </div>
         </SoftCard>
       </section>
-
+      </aside>
     </div>
   )
 }

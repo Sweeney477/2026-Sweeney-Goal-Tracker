@@ -48,7 +48,7 @@ export function Nav() {
       ? rawPathname.slice(BASE_PATH.length) || '/'
       : rawPathname
 
-  const primaryItems = useMemo(() => navModules('primary'), [])
+  const primaryItems = useMemo(() => navModules('primary').sort((a,b)=>['dashboard','goals','check-ins','review'].indexOf(a.id)-['dashboard','goals','check-ins','review'].indexOf(b.id)), [])
   const secondaryItems = useMemo(() => navModules('secondary'), [])
 
   const handleSignOut = async () => {
@@ -79,10 +79,10 @@ export function Nav() {
     <>
       <nav
         aria-label="Main"
-        className="hidden md:fixed md:inset-y-3 md:left-3 md:z-30 md:flex md:w-60 md:flex-col md:rounded-[1.75rem] md:bg-card/80 md:shadow-soft md:backdrop-blur-xl md:ring-1 md:ring-border/40"
+        className="hidden md:fixed md:inset-y-3 md:left-3 md:z-30 md:flex md:w-60 md:flex-col md:rounded-xl md:bg-card/40 md:border md:border-border"
       >
         <div className="flex items-center gap-3 px-5 py-5">
-          <div className={`grid h-10 w-10 place-items-center rounded-2xl ${brand.markClassName}`}>
+          <div className={`grid h-10 w-10 place-items-center rounded-full ${brand.markClassName}`}>
             <span className="font-display text-sm font-semibold">{brand.shortName}</span>
           </div>
           <div>
@@ -145,8 +145,8 @@ export function Nav() {
       </nav>
 
       <nav aria-label="Primary" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 md:hidden">
-        <div className="pointer-events-auto mx-auto mb-[max(0.85rem,env(safe-area-inset-bottom))] max-w-md px-5">
-          <div className="glass-pill flex items-center justify-between gap-0.5 rounded-full px-1.5 py-1.5">
+        <div className="pointer-events-auto mx-auto border-t border-border bg-background pb-[env(safe-area-inset-bottom)]">
+          <div className="flex items-center justify-between gap-0.5 px-2 py-2">
             {primaryItems.map((item) => {
               const Icon = iconMap[item.icon]
               const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`)
@@ -154,8 +154,9 @@ export function Nav() {
                 <Link
                   key={item.id}
                   href={item.href}
+                  aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[10px] font-medium transition-colors',
+                    'flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-[11px] font-medium transition-colors',
                     isActive ? 'bg-brand/12 text-brand' : 'text-muted-foreground'
                   )}
                 >
@@ -171,7 +172,7 @@ export function Nav() {
               aria-haspopup="dialog"
               aria-expanded={moreOpen}
               className={cn(
-                'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[10px] font-medium transition-colors',
+                'flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-[11px] font-medium transition-colors',
                 activeSecondary || (!activePrimary && moreOpen)
                   ? 'bg-brand/12 text-brand'
                   : 'text-muted-foreground'

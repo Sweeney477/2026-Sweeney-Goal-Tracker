@@ -9,6 +9,7 @@ import { SoftCard } from '@/components/soft-ui'
 import { measuredProgress } from '@/lib/goals/measured-progress'
 import { GoalReadingForm } from '@/components/goal-reading-form'
 import { selectWorkspaceGoals, workspaceYearForDay } from '@/lib/goals/workspace'
+import { visualReviewDate } from '@/lib/supabase/visual-mock'
 import { localDayKey, resolveTimezone } from '@/lib/dates'
 
 export const dynamic = 'force-dynamic'
@@ -28,7 +29,7 @@ export default async function GoalsPage({ searchParams }: { searchParams?: { vie
     supabase.from('goals').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
     supabase.from('profiles').select('timezone').eq('user_id', user.id).maybeSingle(),
   ])
-  const today = localDayKey(resolveTimezone(profile?.timezone))
+  const today = visualReviewDate() || localDayKey(resolveTimezone(profile?.timezone))
   const workspaceYear = workspaceYearForDay(today)
 
   if (error) {

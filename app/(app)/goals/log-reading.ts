@@ -1,6 +1,7 @@
 'use server'
 import { createClient } from '@/lib/supabase/server'
 import { getMetric } from '@/lib/goals/definition'
+import { visualReviewDate } from '@/lib/supabase/visual-mock'
 import { localDayKey, resolveTimezone } from '@/lib/dates'
 import { revalidatePath } from 'next/cache'
 export async function logGoalReading(goalId: string, date: string, rawValue: string) {
@@ -13,7 +14,7 @@ export async function logGoalReading(goalId: string, date: string, rawValue: str
   ])
   const metric = goal && getMetric(goal)
   if (!metric) return { error: 'A valid measured goal is required.' }
-  const today = localDayKey(resolveTimezone(profile?.timezone))
+  const today = visualReviewDate() || localDayKey(resolveTimezone(profile?.timezone))
   const parsed = new Date(date + 'T00:00:00Z')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== date ||
     date < metric.start || date > today || (metric.end && date > metric.end)) return { error: 'Date must fall within your goal and cannot be in the future.' }

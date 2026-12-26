@@ -72,7 +72,7 @@ export const modules: AppModule[] = [
     href: '/projects',
     label: 'Projects',
     icon: 'Code',
-    nav: 'primary',
+    nav: 'secondary',
     description: 'Weekly coding projects',
   },
   {
@@ -108,7 +108,7 @@ export const modules: AppModule[] = [
     href: '/review',
     label: 'Review',
     icon: 'FileText',
-    nav: 'secondary',
+    nav: 'primary',
     description: 'Weekly review',
   },
   {

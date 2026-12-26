@@ -7,7 +7,12 @@ import { localDayKey } from '@/lib/dates'
 
 const USER_ID = '00000000-0000-4000-8000-000000000001'
 /** Fixture “today” follows profile timezone (America/New_York), not UTC. */
-const TODAY = localDayKey('America/New_York')
+export function visualReviewDate(): string | null {
+  if (!isVisualReview()) return null
+  const raw = process.env.VISUAL_REVIEW_DATE
+  return raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null
+}
+const TODAY = visualReviewDate() || localDayKey('America/New_York')
 
 function daysAgo(n: number) {
   const d = new Date(`${TODAY}T12:00:00Z`)
@@ -24,7 +29,8 @@ export const VISUAL_USER = {
   created_at: '2026-01-01T00:00:00.000Z',
 }
 
-const fixtures: Record<string, any[]> = {
+const initialFixtures: Record<string, any[]> = {
+  goal_readings: [],
   profiles: [
     {
       id: 'p1',
@@ -40,6 +46,11 @@ const fixtures: Record<string, any[]> = {
     },
   ],
   goals: [
+    ...(visualReviewDate() ? [
+      { id:'editorial-reading', user_id:USER_ID, title:'Read 20 pages', category:'Daily reading habit', start_date:'2027-01-04', end_date:'2027-12-31', metric_mode:'sum',metric_period:'day',metric_unit:'pages',metric_target:20,created_at:'2027-01-04T09:02:00Z' },
+      { id:'editorial-movement', user_id:USER_ID, title:'Move for 30 min', category:'Keep active and consistent', start_date:'2027-01-04', end_date:'2027-12-31', metric_mode:'sum',metric_period:'day',metric_unit:'minutes',metric_target:30,created_at:'2027-01-04T09:01:00Z' },
+      { id:'editorial-project', user_id:USER_ID, title:'Work on a project', category:'Make focused progress', start_date:'2027-01-04', end_date:'2027-12-31', metric_mode:'count',metric_period:'week',metric_unit:'days',metric_target:4,created_at:'2027-01-04T09:00:00Z' }
+    ] : []),
     {
       id: 'g1',
       user_id: USER_ID,
@@ -318,6 +329,13 @@ const fixtures: Record<string, any[]> = {
 
 type Filter = { col: string; op: string; val: any }
 
+// Dev-only server fixtures are shared across route bundles so a server action and
+// a subsequent RSC render see the same fictional reading. Never enabled in prod.
+const devGlobals = globalThis as typeof globalThis & { __goalTrackerVisualFixtures?: Record<string, any[]> }
+const fixtures = typeof window === 'undefined' && isVisualReview()
+  ? (devGlobals.__goalTrackerVisualFixtures ??= initialFixtures)
+  : initialFixtures
+
 class QueryBuilder {
   private table: string
   private filters: Filter[] = []
@@ -328,6 +346,7 @@ class QueryBuilder {
   private wantMaybeSingle = false
   private mutate: 'none' | 'insert' | 'update' | 'upsert' | 'delete' = 'none'
   private payload: any = null
+  private conflictKeys: string[] = []
   private rangeBounds: [number, number] | null = null
 
   constructor(table: string) {
@@ -380,7 +399,8 @@ class QueryBuilder {
     this.payload = payload
     return this
   }
-  upsert(payload: any) {
+  upsert(payload: any, options?: { onConflict?: string }) {
+    this.conflictKeys = options?.onConflict?.split(',') || []
     this.mutate = 'upsert'
     this.payload = payload
     return this
@@ -408,6 +428,8 @@ class QueryBuilder {
       if (this.mutate === 'insert' || this.mutate === 'upsert') {
         const items = Array.isArray(this.payload) ? this.payload : [this.payload]
         for (const item of items) {
+          const existing = this.mutate === 'upsert' && this.conflictKeys.length ? rows.find(row => this.conflictKeys.every(k => row[k] === item[k])) : null
+          if(existing) { Object.assign(existing,item); continue }
           const withId = { id: item.id || `new-${Math.random().toString(36).slice(2, 8)}`, ...item }
           rows.unshift(withId)
         }
