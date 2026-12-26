@@ -8,10 +8,12 @@ import { PageHeader } from '@/components/page-header'
 import { SoftCard } from '@/components/soft-ui'
 import { computeGoalProgress } from '@/lib/goals/progress'
 import { latestByTrackerFromCheckins } from '@/lib/goals/latest-readings'
+import { selectWorkspaceGoals, workspaceYearForDay } from '@/lib/goals/workspace'
+import { localDayKey, resolveTimezone } from '@/lib/dates'
 
 export const dynamic = 'force-dynamic'
 
-export default async function GoalsPage() {
+export default async function GoalsPage({ searchParams }: { searchParams?: { view?: string } }) {
   const supabase = await createClient()
   const {
     data: { user },
@@ -21,7 +23,8 @@ export default async function GoalsPage() {
     return null
   }
 
-  const [{ data: goals, error }, { data: recentCheckins }] = await Promise.all([
+  const history = searchParams?.view === 'history'
+  const [{ data: goals, error }, { data: recentCheckins }, { data: profile }] = await Promise.all([
     supabase.from('goals').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
     supabase
       .from('checkins')
@@ -29,7 +32,9 @@ export default async function GoalsPage() {
       .eq('user_id', user.id)
       .order('date', { ascending: false })
       .limit(40),
+    supabase.from('profiles').select('timezone').eq('user_id', user.id).maybeSingle(),
   ])
+  const workspaceYear = workspaceYearForDay(localDayKey(resolveTimezone(profile?.timezone)))
 
   const latestByTracker = latestByTrackerFromCheckins(recentCheckins)
 
@@ -54,7 +59,7 @@ export default async function GoalsPage() {
   }
 
   const goalsWithPlans = await Promise.all(
-    (goals || []).map(async (goal) => {
+    selectWorkspaceGoals(goals || [], workspaceYear, history).map(async (goal) => {
       const { data: plan, error: planError } = await supabase
         .from('goal_plans')
         .select('*')
@@ -71,15 +76,14 @@ export default async function GoalsPage() {
     })
   )
 
-  const goalPastels = ['mint', 'lilac', 'sky', 'peach', 'butter'] as const
 
   return (
     <div className="space-y-7">
       <PageHeader
-        title="Goals"
-        description="Outcomes you are working toward, with optional tracking plans."
+        title={history ? "Goal history" : `${workspaceYear} goals`}
+        description={history ? "Goals from other years, kept for reference." : "Focus on the outcomes you choose for this year."}
         action={
-          goalsWithPlans.length > 0 ? (
+          !history && goalsWithPlans.length > 0 ? (
             <Link href="/goals/new">
               <Button className="rounded-full">
                 <Plus className="mr-2 h-4 w-4" />
@@ -90,33 +94,33 @@ export default async function GoalsPage() {
         }
       />
 
+      <nav aria-label="Goal workspace" className="flex gap-2 border-b border-border pb-2">
+        <Link href="/goals" aria-current={!history ? 'page' : undefined} className={`rounded-lg px-4 py-2.5 text-sm font-medium ${!history ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{workspaceYear}</Link>
+        <Link href="/goals?view=history" aria-current={history ? 'page' : undefined} className={`rounded-lg px-4 py-2.5 text-sm font-medium ${history ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:bg-muted'}`}>History</Link>
+      </nav>
       <div className="grid gap-3 md:grid-cols-2">
         {goalsWithPlans.length === 0 ? (
           <div className="md:col-span-2">
             <EmptyState
-              title="No goals yet"
-              description="Create a goal to track outcomes alongside daily logs."
-              action={
+              title={history ? "No earlier goals" : "A fresh start"}
+              description={history ? "Goals from other years will appear here." : "Create your first goal when ready. Your past goals are kept separately."}
+              action={!history ?
                 <Link href="/goals/new">
                   <Button className="rounded-full">
                     <Plus className="mr-2 h-4 w-4" />
                     Create goal
                   </Button>
-                </Link>
+                </Link> : undefined
               }
             />
           </div>
         ) : (
-          goalsWithPlans.map((goal, idx) => {
+          goalsWithPlans.map((goal) => {
             const progress = computeGoalProgress(goal, latestByTracker)
-            const tone = goalPastels[idx % goalPastels.length]
 
             return (
-              <SoftCard key={goal.id} tone={tone} className="p-5">
+              <SoftCard key={goal.id} className="rounded-xl p-5">
                 <div className="flex items-start gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-2xl bg-white/70 text-sm font-semibold text-brand">
-                    <span>{idx + 1}</span>
-                  </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -127,18 +131,18 @@ export default async function GoalsPage() {
                         </div>
                       </div>
                       {progress.outcomePercent != null ? (
-                        <div className="rounded-full bg-white/70 px-2 py-1 text-xs font-semibold text-brand">
+                        <div className="rounded-lg bg-brand/10 px-2 py-1 text-xs font-semibold text-brand">
                           {progress.outcomePercent}%
                         </div>
                       ) : progress.timeElapsedPercent != null ? (
-                        <div className="rounded-full bg-white/50 px-2 py-1 text-xs font-semibold text-muted-foreground">
+                        <div className="rounded-lg bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
                           {progress.timeElapsedPercent}% time
                         </div>
                       ) : null}
                     </div>
 
                     {progress.outcomePercent != null ? (
-                      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/60">
+                      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                         <div
                           className="h-full rounded-full bg-brand"
                           style={{ width: `${progress.outcomePercent}%` }}
@@ -159,7 +163,7 @@ export default async function GoalsPage() {
                     )}
 
                     {(goal.plan || goal.target) && (
-                      <details className="mt-3 rounded-2xl bg-white/50 p-3">
+                      <details className="mt-3 rounded-2xl bg-muted/60 p-3">
                         <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold">
                           Plan
                           <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -178,7 +182,7 @@ export default async function GoalsPage() {
 
                     <div className="mt-4 flex gap-2">
                       <Link href={`/goals/${goal.id}/edit`}>
-                        <Button variant="outline" size="sm" className="rounded-full bg-white/70">
+                        <Button variant="outline" size="sm" className="rounded-full bg-card">
                           Edit
                         </Button>
                       </Link>

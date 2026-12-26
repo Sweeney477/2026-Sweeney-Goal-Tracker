@@ -10,6 +10,8 @@ import { Label } from '@/components/ui/label'
 import { GoalPlanDisplay } from '@/components/goal-plan-display'
 import { TrackingPlan } from '@/lib/types'
 import { toast } from '@/components/ui/toast'
+import { localDayKey, resolveTimezone } from '@/lib/dates'
+import { goalStartForWorkspace } from '@/lib/goals/workspace'
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
@@ -69,14 +71,18 @@ export default function NewGoalPage() {
         return
       }
 
+      const { data: profile } = await supabase.from('profiles').select('timezone').eq('user_id', user.id).maybeSingle()
+      const startDate = goalStartForWorkspace(localDayKey(resolveTimezone(profile?.timezone)))
+
       // Create goal
       const { data: goal, error: goalError } = await supabase
         .from('goals')
         .insert({
           user_id: user.id,
-          title: goalText,
-          category: category || 'General',
-          target: target || null,
+          title: goalText.trim(),
+          category: category.trim() || 'General',
+          target: target.trim() || null,
+          start_date: startDate,
         })
         .select()
         .single()
@@ -112,7 +118,7 @@ export default function NewGoalPage() {
         <div>
           <h1 className="text-3xl font-bold">New Goal</h1>
           <p className="text-muted-foreground mt-1">
-            Create a new goal and get an AI-generated tracking plan
+            Define a measurable outcome. AI help is optional.
           </p>
         </div>
 
@@ -153,7 +159,7 @@ export default function NewGoalPage() {
                   id="target"
                   value={target}
                   onChange={(e) => setTarget(e.target.value)}
-                  placeholder="e.g., 180 lbs by June 1, 2026"
+                  placeholder="e.g., Complete 12 projects by December"
                 />
               </div>
               <Button

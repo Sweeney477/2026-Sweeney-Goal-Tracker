@@ -11,6 +11,7 @@ import {
   yesterdayDayKey,
 } from '@/lib/checkins/yesterday-catchup'
 import { computeGoalProgress } from '@/lib/goals/progress'
+import { selectWorkspaceGoals, workspaceYearForDay } from '@/lib/goals/workspace'
 import { latestByTrackerFromCheckins } from '@/lib/goals/latest-readings'
 import { dashboardTrackers, streakTracker } from '@/lib/config/trackers'
 import { toneFromPastel } from '@/components/soft-ui'
@@ -50,6 +51,7 @@ export default async function DashboardPage({
 
   const timeZone = resolveTimezone(profile?.timezone)
   const today = localDayKey(timeZone)
+  const workspaceYear = workspaceYearForDay(today)
   const weekStart = ritualWeekStart(today, timeZone)
   const yesterday = yesterdayDayKey(timeZone, today)
   /** Visual-review only: `?demo=sunday` forces the Sunday Review hero for screenshots. */
@@ -110,8 +112,7 @@ export default async function DashboardPage({
       .from('goals')
       .select('*')
       .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .limit(5),
+      .order('created_at', { ascending: false }),
     supabase
       .from('projects')
       .select('name, status, week_start')
@@ -196,7 +197,7 @@ export default async function DashboardPage({
         done,
         value: value != null ? value.toLocaleString() : '—',
         unit: 'steps',
-        title: done ? 'On track' : 'Log steps',
+        title: done ? 'Logged' : 'Log steps',
         rawValue: value,
       }
     }
@@ -238,12 +239,10 @@ export default async function DashboardPage({
     }
   })
 
-  const activeGoals = (goals || []).map((goal) => ({
+  const activeGoals = selectWorkspaceGoals(goals || [], workspaceYear).map((goal) => ({
     ...goal,
     progress: computeGoalProgress(goal, latestByTracker),
   }))
-
-  const goalPastels = ['pastel-mint', 'pastel-lilac', 'pastel-sky'] as const
 
   const suggestions = {
     weight: latestWeightValue != null ? String(latestWeightValue) : '',
@@ -304,20 +303,20 @@ export default async function DashboardPage({
         </SoftCard>
       </section>
 
-      {/* Goals as pastel tiles */}
+      {/* Current workspace goals */}
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-lg font-semibold tracking-tight">Active goals</h2>
+          <h2 className="font-display text-lg font-semibold tracking-tight">{workspaceYear} goals</h2>
           <Link href="/goals" className="text-sm font-medium text-brand">
             View all
           </Link>
         </div>
 
         {activeGoals.length === 0 ? (
-          <SoftCard tone="butter" className="px-5 py-8 text-center">
-            <div className="font-display text-base font-semibold">No active goals</div>
+          <SoftCard className="px-5 py-8 text-center">
+            <div className="font-display text-base font-semibold">Your fresh start</div>
             <p className="mt-1 text-sm text-muted-foreground">
-              Add a goal to track outcomes alongside daily logs.
+              Choose a goal when you’re ready. Earlier goals remain in History.
             </p>
             <Link
               href="/goals/new"
@@ -328,15 +327,15 @@ export default async function DashboardPage({
           </SoftCard>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {activeGoals.slice(0, 3).map((goal, idx) => (
+            {activeGoals.slice(0, 3).map((goal) => (
               <div
                 key={goal.id}
-                className={`rounded-[1.75rem] p-4 shadow-soft ${goalPastels[idx % goalPastels.length]}`}
+                className="rounded-xl border border-border bg-card p-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold">{goal.title}</div>
-                    <div className="mt-0.5 text-xs text-foreground/50">{goal.progress.outcomeLabel}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">{goal.progress.outcomeLabel}</div>
                   </div>
                   {goal.progress.outcomePercent != null ? (
                     <div className="font-display text-lg font-semibold text-brand">
@@ -345,17 +344,10 @@ export default async function DashboardPage({
                   ) : null}
                 </div>
                 {goal.progress.outcomePercent != null ? (
-                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/55">
+                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
                       className="h-full rounded-full bg-brand"
                       style={{ width: `${goal.progress.outcomePercent}%` }}
-                    />
-                  </div>
-                ) : goal.progress.timeElapsedPercent != null ? (
-                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/55">
-                    <div
-                      className="h-full rounded-full bg-foreground/25"
-                      style={{ width: `${goal.progress.timeElapsedPercent}%` }}
                     />
                   </div>
                 ) : null}

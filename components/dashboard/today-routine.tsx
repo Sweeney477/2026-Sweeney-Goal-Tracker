@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   CalendarDays,
+  Check,
+  ChevronRight,
   CheckSquare,
   Code2,
   Dumbbell,
@@ -12,7 +14,7 @@ import {
   Footprints,
   Scale,
 } from 'lucide-react'
-import { ActivityCard, HeroActionCard, type SoftTone } from '@/components/soft-ui'
+import { HeroActionCard, type SoftTone } from '@/components/soft-ui'
 import { QuickLogSheet, type QuickLogSuggestions } from '@/components/check-ins/quick-log-sheet'
 import {
   YesterdayCatchUpBanner,
@@ -107,7 +109,7 @@ function formatCardAfterSave(
     return {
       value: numericValue.toLocaleString(),
       unit: 'steps',
-      title: 'On track',
+      title: 'Logged',
     }
   }
   return {
@@ -200,6 +202,7 @@ export function TodayRoutine({
   const doneCount = useMemo(() => cards.filter((c) => c.done).length, [cards])
   const complete = checklistLength > 0 && doneCount === checklistLength
   const nextItem = cards.find((c) => !c.done) || cards[0]
+  const prioritizedCards = [...cards.filter(c => !c.done), ...cards.filter(c => c.done)]
 
   const openTodaySheet = (metric: QuickLogMetricId) => {
     setCatchUpMetric(null)
@@ -288,7 +291,7 @@ export function TodayRoutine({
                 {pad2(checklistLength)}
               </span>
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">Tot activities today</p>
+            <p className="mt-1 text-sm text-muted-foreground">Activities logged today</p>
           </div>
 
           <div className="flex flex-col items-end gap-2">
@@ -422,43 +425,44 @@ export function TodayRoutine({
 
       <section>
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-semibold tracking-tight">Today&apos;s routine</h2>
-          <Link href="/check-ins" className="text-sm font-medium text-brand">
-            Open log
-          </Link>
+          <h2 className="font-display text-lg font-semibold tracking-tight">Next actions</h2>
+          <Link href="/check-ins" className="text-sm font-medium text-brand">Open log</Link>
         </div>
-        <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
-          {cards.map((card) => {
-            const cardProps = {
-              category: card.label,
-              title: card.title,
-              value: card.value as ReactNode,
-              unit: card.unit,
-              icon: iconFor(card.id),
-              tone: card.tone,
-              done: card.done,
-            }
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          {prioritizedCards.slice(0, 3).map((card) => {
+            const row = (
+              <>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted text-foreground" aria-hidden>{iconFor(card.id)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{card.label}</span>
+                  <span className="block text-xs text-muted-foreground">{card.done ? 'Logged' : card.title}</span>
+                </span>
+                <span className="text-right text-sm font-medium tabular-nums">{card.value}{card.unit ? ` ${card.unit}` : ''}</span>
+                {card.done ? <Check className="h-4 w-4 shrink-0 text-brand" aria-label="Logged" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
+              </>
+            )
+            const rowClass = 'flex min-h-[64px] w-full items-center gap-3 border-b border-border px-4 py-3 text-left last:border-0 hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand'
             if (isQuickLogMetric(card.id)) {
               const metric = card.id
-              return (
-                <ActivityCard
-                  key={card.id}
-                  {...cardProps}
-                  onClick={() => openTodaySheet(metric)}
-                  data-testid={`today-tile-${metric}`}
-                />
-              )
+              return <button key={card.id} type="button" className={rowClass} onClick={() => openTodaySheet(metric)} data-testid={`today-tile-${metric}`}>{row}</button>
             }
-            return (
-              <ActivityCard
-                key={card.id}
-                {...cardProps}
-                href={card.href}
-                data-testid={`today-tile-${card.id}`}
-              />
-            )
+            return <Link key={card.id} href={card.href} className={rowClass} data-testid={`today-tile-${card.id}`}>{row}</Link>
           })}
         </div>
+        {prioritizedCards.length > 3 ? (
+          <details className="mt-3 rounded-xl border border-border bg-card">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-muted-foreground">Other activities ({prioritizedCards.length - 3})</summary>
+            {prioritizedCards.slice(3).map((card) => {
+              const label = <><span className="flex-1 text-left">{card.label}</span><span className="text-xs text-muted-foreground">{card.done ? 'Logged' : 'Not logged'}</span></>
+              const rowClass = 'flex min-h-12 w-full items-center justify-between gap-2 border-t border-border px-4 py-3 text-sm hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand'
+              if (isQuickLogMetric(card.id)) {
+                const metric = card.id
+                return <button key={card.id} type="button" className={rowClass} onClick={() => openTodaySheet(metric)} data-testid={`today-tile-${metric}`}>{label}</button>
+              }
+              return <Link key={card.id} href={card.href} className={rowClass} data-testid={`today-tile-${card.id}`}>{label}</Link>
+            })}
+          </details>
+        ) : null}
       </section>
 
       <QuickLogSheet
