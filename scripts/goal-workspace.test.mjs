@@ -42,3 +42,14 @@ test('monthly end date bounds the window', () => {
   let r = [{date:'2027-01-31',value:10},{date:'2027-02-06',value:5},{date:'2027-02-11',value:8}]
   assert.deepEqual(calculateMetricProgress(m,r,'2027-03-01'),{actual:5,percent:50,samples:1,from:'2027-02-01',through:'2027-02-10'})
 })
+
+test('new definitions distinguish qualitative, accumulating, and decreasing outcome goals', async () => {
+  const { serializeMetric, emptyMetric, getMetric } = await import('../lib/goals/definition.ts')
+  assert.equal(serializeMetric(emptyMetric).metric_mode,null)
+  assert.throws(() => serializeMetric({...emptyMetric,mode:'count',target:'2.5'}))
+  assert.throws(() => serializeMetric({...emptyMetric,mode:'count',target:'8'}))
+  const row = serializeMetric({...emptyMetric,mode:'latest',unit:'units',baseline:'100',target:'80'})
+  assert.equal(row.metric_period,'lifetime')
+  assert.equal(calculateMetricProgress(getMetric({...row,start_date:'2027-01-01'}),[{date:'2027-01-03',value:90}],'2027-01-03').percent,50)
+  assert.throws(() => serializeMetric({...emptyMetric,mode:'sum',target:'0',unit:'units'}))
+})

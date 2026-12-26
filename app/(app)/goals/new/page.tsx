@@ -11,6 +11,8 @@ import { GoalPlanDisplay } from '@/components/goal-plan-display'
 import { TrackingPlan } from '@/lib/types'
 import { toast } from '@/components/ui/toast'
 import { localDayKey, resolveTimezone } from '@/lib/dates'
+import { GoalMetricFields } from '@/components/goal-metric-fields'
+import { emptyMetric, serializeMetric } from '@/lib/goals/definition'
 import { goalStartForWorkspace } from '@/lib/goals/workspace'
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
@@ -21,6 +23,8 @@ export default function NewGoalPage() {
   const [goalText, setGoalText] = useState('')
   const [category, setCategory] = useState('')
   const [target, setTarget] = useState('')
+  const [metric, setMetric] = useState(emptyMetric)
+  const [endDate, setEndDate] = useState('')
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [plan, setPlan] = useState<TrackingPlan | null>(null)
@@ -74,6 +78,8 @@ export default function NewGoalPage() {
       const { data: profile } = await supabase.from('profiles').select('timezone').eq('user_id', user.id).maybeSingle()
       const startDate = goalStartForWorkspace(localDayKey(resolveTimezone(profile?.timezone)))
 
+      if (endDate && endDate < startDate) throw new Error('End date must be after the start date.')
+      const definition = serializeMetric(metric)
       // Create goal
       const { data: goal, error: goalError } = await supabase
         .from('goals')
@@ -83,6 +89,8 @@ export default function NewGoalPage() {
           category: category.trim() || 'General',
           target: target.trim() || null,
           start_date: startDate,
+          end_date: endDate || `${startDate.slice(0,4)}-12-31`,
+          ...(metric.mode ? definition : {}),
         })
         .select()
         .single()
@@ -113,10 +121,10 @@ export default function NewGoalPage() {
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-8">
-      <div className="max-w-2xl mx-auto space-y-6">
+    <div className="py-1 md:py-3">
+      <div className="max-w-2xl mx-auto space-y-5">
         <div>
-          <h1 className="text-3xl font-bold">New Goal</h1>
+          <h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight">New Goal</h1>
           <p className="text-muted-foreground mt-1">
             Define a measurable outcome. AI help is optional.
           </p>
@@ -162,6 +170,8 @@ export default function NewGoalPage() {
                   placeholder="e.g., Complete 12 projects by December"
                 />
               </div>
+              <GoalMetricFields value={metric} onChange={setMetric} />
+              <div className="space-y-1"><Label htmlFor="endDate">End date (defaults to year-end)</Label><Input id="endDate" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} /></div>
               <Button
                 type="button"
                 variant="outline"

@@ -1,6 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
-import { TrendingUp } from 'lucide-react'
 import { WeightChart } from '@/components/weight-chart'
 import { SoftCard } from '@/components/soft-ui'
 import { TodayRoutine, type TodayActivityCard } from '@/components/dashboard/today-routine'
@@ -10,9 +9,8 @@ import {
   resolveYesterdayCatchUp,
   yesterdayDayKey,
 } from '@/lib/checkins/yesterday-catchup'
-import { computeGoalProgress } from '@/lib/goals/progress'
+import { measuredProgress } from '@/lib/goals/measured-progress'
 import { selectWorkspaceGoals, workspaceYearForDay } from '@/lib/goals/workspace'
-import { latestByTrackerFromCheckins } from '@/lib/goals/latest-readings'
 import { dashboardTrackers, streakTracker } from '@/lib/config/trackers'
 import { toneFromPastel } from '@/components/soft-ui'
 import { normalizeUnits, weightUnitLabel } from '@/lib/units'
@@ -146,14 +144,6 @@ export default async function DashboardPage({
   const codingToday = valueFor('coding_minutes')
   const workoutToday = todayCheckins?.find((c) => c.type === 'workout')
 
-  const latestByTracker = {
-    ...latestByTrackerFromCheckins(recentCheckins),
-    weight:
-      latestWeightValue != null
-        ? Number(latestWeightValue)
-        : latestByTrackerFromCheckins(recentCheckins).weight ?? null,
-  }
-
   const latestSteps =
     stepsToday != null
       ? Number(stepsToday)
@@ -239,10 +229,10 @@ export default async function DashboardPage({
     }
   })
 
-  const activeGoals = selectWorkspaceGoals(goals || [], workspaceYear).map((goal) => ({
+  const activeGoals = await Promise.all(selectWorkspaceGoals(goals || [], workspaceYear).slice(0, 3).map(async (goal) => ({
     ...goal,
-    progress: computeGoalProgress(goal, latestByTracker),
-  }))
+    progress: await measuredProgress(supabase, goal, today),
+  })))
 
   const suggestions = {
     weight: latestWeightValue != null ? String(latestWeightValue) : '',
@@ -268,40 +258,6 @@ export default async function DashboardPage({
         suggestions={suggestions}
         catchUp={catchUp}
       />
-
-      {/* Secondary soft surfaces */}
-      <section className="grid gap-3 md:grid-cols-5 md:gap-4">
-        <SoftCard tone="peach" className="p-5 md:col-span-2">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground/45">
-            {streakDef ? `${streakDef.label} streak` : 'Logging streak'}
-          </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <div className="font-display text-5xl font-semibold tracking-tight">{streak}</div>
-            <div className="text-sm font-medium text-foreground/45">days</div>
-          </div>
-          <div className="mt-4 flex items-center gap-2 text-xs text-foreground/50">
-            <TrendingUp className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>Local days · {timeZone}</span>
-          </div>
-        </SoftCard>
-
-        <SoftCard className="p-5 md:col-span-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-sm font-semibold">Weight trend</div>
-              <div className="text-xs text-muted-foreground">
-                Last 30 days · {weightUnitLabel(units)}
-              </div>
-            </div>
-            <Link href="/check-ins?type=weight" className="text-sm font-medium text-brand">
-              Log
-            </Link>
-          </div>
-          <div className="mt-3">
-            <WeightChart data={chartData} unit={weightUnitLabel(units)} />
-          </div>
-        </SoftCard>
-      </section>
 
       {/* Current workspace goals */}
       <section>
@@ -356,6 +312,25 @@ export default async function DashboardPage({
           </div>
         )}
       </section>
+      <section aria-label="Health trend">
+        <SoftCard className="rounded-xl p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-sm font-semibold">Weight trend</div>
+              <div className="text-xs text-muted-foreground">
+                Last 30 days · {weightUnitLabel(units)}
+              </div>
+            </div>
+            <Link href="/check-ins?type=weight" className="text-sm font-medium text-brand">
+              Log
+            </Link>
+          </div>
+          <div className="mt-3">
+            <WeightChart data={chartData} unit={weightUnitLabel(units)} />
+          </div>
+        </SoftCard>
+      </section>
+
     </div>
   )
 }

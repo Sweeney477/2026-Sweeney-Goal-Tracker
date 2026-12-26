@@ -277,7 +277,7 @@ export function TodayRoutine({
           <h1 className="font-display text-[1.85rem] font-semibold tracking-tight text-foreground md:text-4xl">
             Hello, {name}
           </h1>
-          <p className="mt-1 text-base text-muted-foreground md:text-lg">Today&apos;s summary</p>
+          <p className="mt-1 text-base text-muted-foreground md:text-lg">{dayLabel}</p>
         </div>
 
         <div className="flex items-end justify-between gap-4">
@@ -310,21 +310,6 @@ export function TodayRoutine({
           </div>
         </div>
       </section>
-
-      {showBanner && catchUp ? (
-        <YesterdayCatchUpBanner
-          preferredMetric={catchUp.preferredMetric}
-          incompleteCount={catchUp.incompleteMetrics.length}
-          onCatchUp={() => openCatchUpSheet()}
-          onDismiss={dismissBanner}
-        />
-      ) : null}
-
-      {showCatchUpLink ? (
-        <div className="flex justify-end">
-          <YesterdayCatchUpLink onCatchUp={() => openCatchUpSheet()} />
-        </div>
-      ) : null}
 
       {promoteSundayReview ? (
         <HeroActionCard
@@ -400,7 +385,7 @@ export function TodayRoutine({
               <span>{dayLabel}</span>
             </div>
           }
-          ctaLabel={complete ? 'Open today’s log' : 'Start today’s session'}
+          ctaLabel={complete ? 'Open today’s log' : nextItem ? `Log ${nextItem.label.toLowerCase()}` : 'Open today’s log'}
           href={heroHref || '/check-ins'}
           onCtaClick={
             nextItem && isQuickLogMetric(nextItem.id) && !complete
@@ -412,6 +397,21 @@ export function TodayRoutine({
           }
         />
       )}
+
+      {showBanner && catchUp ? (
+        <YesterdayCatchUpBanner
+          preferredMetric={catchUp.preferredMetric}
+          incompleteCount={catchUp.incompleteMetrics.length}
+          onCatchUp={() => openCatchUpSheet()}
+          onDismiss={dismissBanner}
+        />
+      ) : null}
+
+      {showCatchUpLink ? (
+        <div className="flex justify-end">
+          <YesterdayCatchUpLink onCatchUp={() => openCatchUpSheet()} />
+        </div>
+      ) : null}
 
       <div className="flex justify-end">
         <Link
@@ -425,7 +425,7 @@ export function TodayRoutine({
 
       <section>
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-semibold tracking-tight">Next actions</h2>
+          <h2 className="font-display text-lg font-semibold tracking-tight">Today’s log</h2>
           <Link href="/check-ins" className="text-sm font-medium text-brand">Open log</Link>
         </div>
         <div className="overflow-hidden rounded-xl border border-border bg-card">

@@ -328,6 +328,7 @@ class QueryBuilder {
   private wantMaybeSingle = false
   private mutate: 'none' | 'insert' | 'update' | 'upsert' | 'delete' = 'none'
   private payload: any = null
+  private rangeBounds: [number, number] | null = null
 
   constructor(table: string) {
     this.table = table
@@ -351,6 +352,10 @@ class QueryBuilder {
   order(col: string, opts?: { ascending?: boolean }) {
     this.orderCol = col
     this.ascending = opts?.ascending !== false
+    return this
+  }
+  range(start: number, end: number) {
+    this.rangeBounds = [start,end]
     return this
   }
   limit(n: number) {
@@ -430,6 +435,7 @@ class QueryBuilder {
         return this.ascending ? (av > bv ? 1 : -1) : av > bv ? -1 : 1
       })
     }
+    if (this.rangeBounds) rows = rows.slice(this.rangeBounds[0],this.rangeBounds[1]+1)
     if (this.limitN != null) rows = rows.slice(0, this.limitN)
 
     if (this.wantSingle) {

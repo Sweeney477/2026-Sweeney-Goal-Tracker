@@ -8,12 +8,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { GoalPlanDisplay } from '@/components/goal-plan-display'
+import { GoalMetricFields } from '@/components/goal-metric-fields'
+import { emptyMetric, metricDraft, serializeMetric, type MetricFields } from '@/lib/goals/definition'
 import { TrackingPlan } from '@/lib/types'
 import { toast } from '@/components/ui/toast'
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
-type GoalRow = {
+type GoalRow = MetricFields & {
   id: string
   title: string
   category: string
@@ -36,6 +38,9 @@ export default function EditGoalPage() {
   const [goalText, setGoalText] = useState('')
   const [category, setCategory] = useState('')
   const [target, setTarget] = useState('')
+  const [metric, setMetric] = useState(emptyMetric)
+  const [metricLocked, setMetricLocked] = useState(false)
+  const [hadMetric, setHadMetric] = useState(false)
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
 
@@ -63,7 +68,7 @@ export default function EditGoalPage() {
 
         const { data: goal, error: goalError } = await supabase
           .from('goals')
-          .select('id,title,category,target,start_date,end_date')
+          .select('*')
           .eq('id', goalId)
           .maybeSingle()
 
@@ -89,6 +94,12 @@ export default function EditGoalPage() {
         if (cancelled) return
 
         const g = goal as GoalRow
+        setMetric(metricDraft(g))
+        setHadMetric(Boolean(g.metric_mode))
+        if (g.metric_mode) {
+          const { data: readings, error: readingsError } = await supabase.from('goal_readings').select('date').eq('goal_id', goalId).limit(1)
+          if (!cancelled) setMetricLocked(Boolean(readingsError || readings?.length))
+        }
         setGoalText(g.title || '')
         setCategory(g.category || '')
         setTarget(g.target || '')
@@ -156,12 +167,15 @@ export default function EditGoalPage() {
         return
       }
 
+      if (metric.mode && !startDate) throw new Error('A measured goal needs a start date.')
+      if (startDate && endDate && endDate < startDate) throw new Error('End date must be after the start date.')
       const updates = {
         title: goalText,
         category: category || 'General',
         target: target || null,
         start_date: startDate || null,
         end_date: endDate || null,
+        ...(!metricLocked && (metric.mode || hadMetric) ? serializeMetric(metric) : {}),
       }
 
       const { error: updateError } = await supabase.from('goals').update(updates).eq('id', goalId)
@@ -188,10 +202,10 @@ export default function EditGoalPage() {
 
   if (initialLoading) {
     return (
-      <div className="min-h-screen p-4 md:p-8">
-        <div className="max-w-2xl mx-auto space-y-6">
+      <div className="py-1 md:py-3">
+        <div className="max-w-2xl mx-auto space-y-5">
           <div>
-            <h1 className="text-3xl font-bold">Edit Goal</h1>
+            <h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight">Edit Goal</h1>
             <p className="text-muted-foreground mt-1">Loading…</p>
           </div>
         </div>
@@ -200,10 +214,10 @@ export default function EditGoalPage() {
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-8">
-      <div className="max-w-2xl mx-auto space-y-6">
+    <div className="py-1 md:py-3">
+      <div className="max-w-2xl mx-auto space-y-5">
         <div>
-          <h1 className="text-3xl font-bold">Edit Goal</h1>
+          <h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight">Edit Goal</h1>
           <p className="text-muted-foreground mt-1">Update your goal details and optionally regenerate your plan</p>
         </div>
 
@@ -250,14 +264,15 @@ export default function EditGoalPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="startDate">Start date (optional)</Label>
-                  <Input id="startDate" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                  <Input id="startDate" type="date" disabled={metricLocked} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="endDate">End date (optional)</Label>
-                  <Input id="endDate" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                  <Input id="endDate" type="date" disabled={metricLocked} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
                 </div>
               </div>
 
+              <GoalMetricFields value={metric} onChange={setMetric} locked={metricLocked} />
               <Button
                 type="button"
                 variant="outline"

@@ -6,8 +6,8 @@ import { GoalPlanDisplay } from '@/components/goal-plan-display'
 import { EmptyState } from '@/components/empty-state'
 import { PageHeader } from '@/components/page-header'
 import { SoftCard } from '@/components/soft-ui'
-import { computeGoalProgress } from '@/lib/goals/progress'
-import { latestByTrackerFromCheckins } from '@/lib/goals/latest-readings'
+import { measuredProgress } from '@/lib/goals/measured-progress'
+import { GoalReadingForm } from '@/components/goal-reading-form'
 import { selectWorkspaceGoals, workspaceYearForDay } from '@/lib/goals/workspace'
 import { localDayKey, resolveTimezone } from '@/lib/dates'
 
@@ -24,19 +24,12 @@ export default async function GoalsPage({ searchParams }: { searchParams?: { vie
   }
 
   const history = searchParams?.view === 'history'
-  const [{ data: goals, error }, { data: recentCheckins }, { data: profile }] = await Promise.all([
+  const [{ data: goals, error }, { data: profile }] = await Promise.all([
     supabase.from('goals').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
-    supabase
-      .from('checkins')
-      .select('type, value_json, date')
-      .eq('user_id', user.id)
-      .order('date', { ascending: false })
-      .limit(40),
     supabase.from('profiles').select('timezone').eq('user_id', user.id).maybeSingle(),
   ])
-  const workspaceYear = workspaceYearForDay(localDayKey(resolveTimezone(profile?.timezone)))
-
-  const latestByTracker = latestByTrackerFromCheckins(recentCheckins)
+  const today = localDayKey(resolveTimezone(profile?.timezone))
+  const workspaceYear = workspaceYearForDay(today)
 
   if (error) {
     console.error('Error loading goals', error)
@@ -72,7 +65,8 @@ export default async function GoalsPage({ searchParams }: { searchParams?: { vie
         console.error('Error loading goal plan', { goalId: goal.id, planError })
       }
 
-      return { ...goal, plan: plan?.plan_json || null }
+      const progress = await measuredProgress(supabase, goal, today)
+      return { ...goal, plan: plan?.plan_json || null, progress }
     })
   )
 
@@ -116,7 +110,7 @@ export default async function GoalsPage({ searchParams }: { searchParams?: { vie
           </div>
         ) : (
           goalsWithPlans.map((goal) => {
-            const progress = computeGoalProgress(goal, latestByTracker)
+            const progress = goal.progress
 
             return (
               <SoftCard key={goal.id} className="rounded-xl p-5">
@@ -134,10 +128,6 @@ export default async function GoalsPage({ searchParams }: { searchParams?: { vie
                         <div className="rounded-lg bg-brand/10 px-2 py-1 text-xs font-semibold text-brand">
                           {progress.outcomePercent}%
                         </div>
-                      ) : progress.timeElapsedPercent != null ? (
-                        <div className="rounded-lg bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
-                          {progress.timeElapsedPercent}% time
-                        </div>
                       ) : null}
                     </div>
 
@@ -148,19 +138,9 @@ export default async function GoalsPage({ searchParams }: { searchParams?: { vie
                           style={{ width: `${progress.outcomePercent}%` }}
                         />
                       </div>
-                    ) : progress.timeElapsedPercent != null ? (
-                      <div className="mt-3 space-y-1">
-                        <div className="text-xs text-muted-foreground">{progress.outcomeLabel}</div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/60">
-                          <div
-                            className="h-full rounded-full bg-muted-foreground/40"
-                            style={{ width: `${progress.timeElapsedPercent}%` }}
-                          />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="mt-3 text-xs text-muted-foreground">{progress.outcomeLabel}</div>
-                    )}
+                    ) : null}
+                    <p className="mt-2 text-xs text-muted-foreground">{progress.outcomeLabel}</p>
+                    {!history && goal.metric_mode && goal.start_date && <GoalReadingForm goalId={goal.id} mode={goal.metric_mode} unit={goal.metric_unit} start={goal.start_date} end={goal.end_date || undefined} today={today} />}
 
                     {(goal.plan || goal.target) && (
                       <details className="mt-3 rounded-2xl bg-muted/60 p-3">

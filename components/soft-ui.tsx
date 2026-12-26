@@ -287,24 +287,7 @@ export function HeroActionCard({
   return (
     <SoftCard className={cn('p-0', className)} data-testid={testId}>
       <div className="relative overflow-hidden px-5 pb-4 pt-5 md:px-6 md:pt-6">
-        {/* Decorative soft orbs — light, not gamey */}
-        <div
-          className="pointer-events-none absolute -right-4 top-0 h-36 w-36 rounded-full opacity-90 blur-2xl"
-          style={{
-            background:
-              'radial-gradient(circle at 40% 40%, hsl(265 70% 78% / 0.55), transparent 62%), radial-gradient(circle at 70% 70%, hsl(22 90% 72% / 0.45), transparent 58%)',
-          }}
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute -bottom-8 right-16 h-24 w-24 rounded-full opacity-70 blur-2xl"
-          style={{
-            background: 'radial-gradient(circle, hsl(173 50% 70% / 0.35), transparent 70%)',
-          }}
-          aria-hidden
-        />
-
-        <div className="relative max-w-[78%]">
+        <div className="relative">
           <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             {eyebrow}
           </div>

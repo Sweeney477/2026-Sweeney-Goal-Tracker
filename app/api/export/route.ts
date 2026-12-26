@@ -1,7 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 
 export const dynamic = 'force-dynamic'
+
+// Stable paginated export: never silently truncate at the hosted row limit.
+async function exportRows(client: SupabaseClient, table: string, userId?: string, keys = ['id']) {
+  const result: Record<string, unknown>[] = []
+  for (let offset = 0; ; offset += 500) {
+    let query = client.from(table).select('*')
+    if (userId) query = query.eq('user_id', userId)
+    for (const key of keys) query = query.order(key, {ascending:true})
+    const {data,error} = await query.range(offset,offset+499)
+    if (error || !data) throw new Error('Could not export ' + table)
+    result.push(...data)
+    if (data.length < 500) return result
+  }
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,14 +29,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    // Fetch all user data
-    const [checkins, meals, workouts, photos, projects, goals] = await Promise.all([
-      supabase.from('checkins').select('*').eq('user_id', user.id).order('date', { ascending: false }),
-      supabase.from('meals').select('*').eq('user_id', user.id).order('consumed_at', { ascending: false }),
-      supabase.from('workouts').select('*').eq('user_id', user.id).order('date', { ascending: false }),
-      supabase.from('photos').select('*').eq('user_id', user.id).order('date', { ascending: false }),
-      supabase.from('projects').select('*').eq('user_id', user.id).order('week_start', { ascending: false }),
-      supabase.from('goals').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+    // The child tables are owner-scoped via their parent goal's RLS.
+    const [checkins, meals, workouts, photos, projects, goals, goalPlans, goalReadings] = await Promise.all([
+      ...['checkins','meals','workouts','photos','projects','goals'].map(table => exportRows(supabase,table,user.id)),
+      exportRows(supabase,'goal_plans'),
+      exportRows(supabase,'goal_readings',undefined,['goal_id','date']),
     ])
 
     const exportData = {
@@ -29,12 +41,14 @@ export async function GET(request: NextRequest) {
       user_id: user.id,
       email: user.email,
       data: {
-        checkins: checkins.data || [],
-        meals: meals.data || [],
-        workouts: workouts.data || [],
-        photos: photos.data || [],
-        projects: projects.data || [],
-        goals: goals.data || [],
+        checkins: checkins,
+        meals: meals,
+        workouts: workouts,
+        photos: photos,
+        projects: projects,
+        goals,
+        goal_plans: goalPlans,
+        goal_readings: goalReadings,
       },
     }
 

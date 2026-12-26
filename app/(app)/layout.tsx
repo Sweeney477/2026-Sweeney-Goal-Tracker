@@ -38,7 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="app-wash min-h-screen">
+      <div className="min-h-screen">
         <header className="sticky top-0 z-30 bg-background/55 backdrop-blur-xl supports-[backdrop-filter]:bg-background/45 md:pl-[17rem]">
           <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 lg:max-w-5xl">
             <div className="flex items-center gap-3 md:invisible md:pointer-events-none">
