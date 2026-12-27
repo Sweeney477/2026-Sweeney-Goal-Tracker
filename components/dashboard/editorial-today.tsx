@@ -7,6 +7,7 @@ import type { measuredProgress } from '@/lib/goals/measured-progress'
 
 type Priority = MetricFields & {
   id: string
+  executive_objective_id?: string | null
   title: string
   category: string
   target?: string | null
@@ -26,7 +27,7 @@ const dateLabel = (day: string) => new Date(day+'T12:00:00Z').toLocaleDateString
 export function EditorialToday({ name, today, year, goals }: {name:string; today:string; year:number; goals:Priority[]}) {
   // Current-year and date eligible only. Order by actual logged state, then stable goal order.
   const eligible = goals.filter(g => g.metric_mode && g.start_date && g.start_date <= today && (!g.end_date || g.end_date >= today))
-  const priorities = [...eligible].sort((a,b) => Number(a.progress.loggedToday === true) - Number(b.progress.loggedToday === true)).slice(0,3)
+  const priorities = [...eligible].sort((a,b) => Number(a.progress.loggedToday === true) - Number(b.progress.loggedToday === true) || Number(Boolean(b.executive_objective_id))-Number(Boolean(a.executive_objective_id))).slice(0,3)
   const known = priorities.every(g => g.progress.loggedToday !== null)
   const logged = priorities.filter(g => g.progress.loggedToday === true).length
   const weekGoal = eligible.find(g=>g.metric_period==='week')

@@ -89,6 +89,7 @@ export default async function GoalsPage({ searchParams }: { searchParams?: { vie
         }
       />
 
+      {!history&&<section className="rounded-xl border border-border bg-card/40 p-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Quarterly strategy</h2><p className="text-sm text-muted-foreground">Connect your objectives to measurable key results.</p></div><Link href="/goals/strategy"><Button className="rounded-full" variant="outline">Open scorecard →</Button></Link></section>}
       <nav aria-label="Goal workspace" className="flex gap-2 border-b border-border pb-2">
         <Link href="/goals" aria-current={!history ? 'page' : undefined} className={`rounded-lg px-4 py-2.5 text-sm font-medium ${!history ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{workspaceYear}</Link>
         <Link href="/goals?view=history" aria-current={history ? 'page' : undefined} className={`rounded-lg px-4 py-2.5 text-sm font-medium ${history ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:bg-muted'}`}>History</Link>
@@ -121,7 +122,7 @@ export default async function GoalsPage({ searchParams }: { searchParams?: { vie
                       <div className="min-w-0">
                         <div className="truncate font-display text-base font-semibold">{goal.title}</div>
                         <div className="text-sm text-muted-foreground">
-                          {goal.category}
+                          {goal.category}{goal.executive_objective_id ? " · Key result" : ""}
                           {goal.target ? ` • ${goal.target}` : ''}
                         </div>
                       </div>

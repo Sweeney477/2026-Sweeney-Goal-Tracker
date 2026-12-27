@@ -24,5 +24,7 @@ export async function logGoalReading(goalId: string, date: string, rawValue: str
   if (error) return {error:'Could not save progress. Please try again.'}
   revalidatePath('/goals')
   revalidatePath('/dashboard')
+  revalidatePath('/goals/strategy')
+  revalidatePath('/review')
   return { error: null }
 }

@@ -53,6 +53,7 @@ export type TodayActivityCard = {
 }
 
 export type TodayRoutineProps = {
+  syncedWeekReview?: boolean
   name: string
   userId: string
   timeZone: string
@@ -138,6 +139,7 @@ export function TodayRoutine({
   timeZone,
   today,
   weekStart,
+  syncedWeekReview,
   isSunday,
   dayLabel,
   units,
@@ -176,13 +178,13 @@ export function TodayRoutine({
   }, [userId, today])
 
   useEffect(() => {
-    setWeekClosed(Boolean(readClosedWeeklyRitual(userId, weekStart)))
+    setWeekClosed(Boolean(syncedWeekReview || readClosedWeeklyRitual(userId, weekStart)))
     setWeekHydrated(true)
     if (!weekClosedToastShown.current && consumeWeekClosedToastPending()) {
       weekClosedToastShown.current = true
       toast('Week closed', 'success')
     }
-  }, [userId, weekStart])
+  }, [userId, weekStart, syncedWeekReview])
 
   const catchUp = useMemo(() => {
     if (!catchUpProp) return null

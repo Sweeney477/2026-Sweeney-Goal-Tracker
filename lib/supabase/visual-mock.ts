@@ -31,6 +31,9 @@ export const VISUAL_USER = {
 
 const initialFixtures: Record<string, any[]> = {
   goal_readings: [],
+  executive_objectives: [],
+  executive_reviews: [],
+  executive_evidence: [],
   profiles: [
     {
       id: 'p1',

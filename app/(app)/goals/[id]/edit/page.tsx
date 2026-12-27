@@ -22,6 +22,7 @@ type GoalRow = MetricFields & {
   target: string | null
   start_date: string | null
   end_date: string | null
+  executive_objective_id?: string | null
 }
 
 export default function EditGoalPage() {
@@ -40,6 +41,7 @@ export default function EditGoalPage() {
   const [target, setTarget] = useState('')
   const [metric, setMetric] = useState(emptyMetric)
   const [metricLocked, setMetricLocked] = useState(false)
+  const [linked, setLinked] = useState(false)
   const [hadMetric, setHadMetric] = useState(false)
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
@@ -94,6 +96,7 @@ export default function EditGoalPage() {
         if (cancelled) return
 
         const g = goal as GoalRow
+        setLinked(Boolean(g.executive_objective_id))
         setMetric(metricDraft(g))
         setHadMetric(Boolean(g.metric_mode))
         if (g.metric_mode) {
@@ -175,7 +178,7 @@ export default function EditGoalPage() {
         target: target || null,
         start_date: startDate || null,
         end_date: endDate || null,
-        ...(!metricLocked && (metric.mode || hadMetric) ? serializeMetric(metric) : {}),
+        ...(!metricLocked && !linked && (metric.mode || hadMetric) ? serializeMetric(metric) : {}),
       }
 
       const { error: updateError } = await supabase.from('goals').update(updates).eq('id', goalId)
@@ -264,15 +267,16 @@ export default function EditGoalPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="startDate">Start date (optional)</Label>
-                  <Input id="startDate" type="date" disabled={metricLocked} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                  <Input id="startDate" type="date" disabled={metricLocked || linked} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="endDate">End date (optional)</Label>
-                  <Input id="endDate" type="date" disabled={metricLocked} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                  <Input id="endDate" type="date" disabled={metricLocked || linked} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
                 </div>
               </div>
 
-              <GoalMetricFields value={metric} onChange={setMetric} locked={metricLocked} />
+              {linked&&<p className="text-sm text-muted-foreground">This key result follows its quarter. The measurement definition is fixed; add a new result to change it without rewriting history.</p>}
+              <GoalMetricFields value={metric} onChange={setMetric} locked={metricLocked || linked} />
               <Button
                 type="button"
                 variant="outline"

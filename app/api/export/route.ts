@@ -30,10 +30,13 @@ export async function GET(request: NextRequest) {
     }
 
     // The child tables are owner-scoped via their parent goal's RLS.
-    const [checkins, meals, workouts, photos, projects, goals, goalPlans, goalReadings] = await Promise.all([
+    const [checkins, meals, workouts, photos, projects, goals, goalPlans, goalReadings, objectives, reviews, evidence] = await Promise.all([
       ...['checkins','meals','workouts','photos','projects','goals'].map(table => exportRows(supabase,table,user.id)),
       exportRows(supabase,'goal_plans'),
       exportRows(supabase,'goal_readings',undefined,['goal_id','date']),
+      exportRows(supabase,'executive_objectives',user.id),
+      exportRows(supabase,'executive_reviews',user.id),
+      exportRows(supabase,'executive_evidence',user.id),
     ])
 
     const exportData = {
@@ -49,6 +52,9 @@ export async function GET(request: NextRequest) {
         goals,
         goal_plans: goalPlans,
         goal_readings: goalReadings,
+        executive_objectives: objectives,
+        executive_reviews: reviews,
+        executive_evidence: evidence,
       },
     }
 

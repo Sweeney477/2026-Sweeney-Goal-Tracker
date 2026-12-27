@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import { WeightChart } from '@/components/weight-chart'
 import { SoftCard } from '@/components/soft-ui'
+import { currentQuarter, quarterLabel, shiftPeriod } from '@/lib/executive/domain'
 import { EditorialToday } from '@/components/dashboard/editorial-today'
 import { TodayRoutine, type TodayActivityCard } from '@/components/dashboard/today-routine'
 import { calculateDailyStreak } from '@/lib/checkins/streak'
@@ -75,6 +76,9 @@ export default async function DashboardPage({
     { data: recentCheckins },
     { data: goals },
     { data: projectData },
+    { data: strategy, error: strategyError },
+    { data: syncedReview, error: reviewError },
+    { data: previousReview },
   ] = await Promise.all([
     supabase.from('checkins').select('*').eq('user_id', user.id).eq('date', today),
     supabase.from('checkins').select('*').eq('user_id', user.id).eq('date', yesterday),
@@ -117,6 +121,9 @@ export default async function DashboardPage({
       .eq('user_id', user.id)
       .order('week_start', { ascending: false })
       .limit(5),
+    supabase.from('executive_objectives').select('id,title,state,next_action').eq('user_id',user.id).eq('quarter_start',currentQuarter(today)).order('created_at'),
+    supabase.from('executive_reviews').select('id').eq('user_id',user.id).eq('period','week').eq('period_start',weekStart).maybeSingle(),
+    supabase.from('executive_reviews').select('next_actions').eq('user_id',user.id).eq('period','week').eq('period_start',shiftPeriod(weekStart,'week',-1)).maybeSingle(),
   ])
 
   const units = normalizeUnits(profile?.units)
@@ -229,7 +236,11 @@ export default async function DashboardPage({
     }
   })
 
-  const activeGoals = await Promise.all(selectWorkspaceGoals(goals || [], workspaceYear).map(async (goal) => ({
+  const currentActive = new Set((strategy||[]).filter(o=>o.state==='active').map(o=>o.id))
+  const workspaceGoals = selectWorkspaceGoals(goals || [], workspaceYear)
+    .filter(g => !g.executive_objective_id || (!strategyError && currentActive.has(g.executive_objective_id)))
+    .sort((a,b)=>Number(Boolean(b.executive_objective_id))-Number(Boolean(a.executive_objective_id)))
+  const activeGoals = await Promise.all(workspaceGoals.map(async (goal) => ({
     ...goal,
     progress: await measuredProgress(supabase, goal, today),
   })))
@@ -245,6 +256,12 @@ export default async function DashboardPage({
     <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start">
       <EditorialToday name={name} today={today} year={workspaceYear} goals={activeGoals} />
       <aside aria-label="Additional activity" className="space-y-5 lg:border-l lg:border-border lg:pl-7">
+        <section className="rounded-xl border border-border bg-card/40 p-4">
+          <div className="flex justify-between gap-2"><h2 className="font-semibold">Quarterly strategy</h2><Link href="/goals/strategy" className="text-sm text-brand font-medium">Scorecard →</Link></div>
+          <p className="mt-1 text-xs text-muted-foreground">{quarterLabel(currentQuarter(today))} · {strategyError?'Unavailable':currentActive.size+' active objectives'}</p>
+          {strategyError?<p className="mt-2 text-sm">Could not load objectives.</p>:currentActive.size>0?<ul className="mt-3 space-y-3">{(strategy||[]).filter(o=>o.state==='active').slice(0,3).map(o=><li key={o.id}><p className="font-medium text-sm break-words">{o.title}</p>{o.next_action&&<p className="mt-1 text-xs text-muted-foreground break-words whitespace-pre-wrap">{o.next_action}</p>}</li>)}</ul>:<p className="mt-3 text-sm text-muted-foreground">Choose up to three strategic priorities for the quarter.</p>}
+          <div className="mt-4 pt-3 border-t border-border"><Link href="/review" className="font-medium text-sm text-brand">{reviewError?'Open review':syncedReview?'Weekly review saved':'Weekly executive review'} →</Link>{previousReview?.next_actions&&<div className="mt-2"><p className="text-xs font-semibold text-muted-foreground">This week’s commitments</p><p className="mt-1 text-sm whitespace-pre-wrap break-words">{previousReview.next_actions}</p></div>}</div>
+        </section>
         <details className="rounded-xl border border-border p-4" open={searchParams?.demo==='sunday' && isVisualReview() ? true : undefined}>
           <summary className="cursor-pointer text-sm font-semibold text-brand">Health &amp; activity logs</summary>
           <div className="mt-4 space-y-5">
@@ -254,6 +271,7 @@ export default async function DashboardPage({
         timeZone={timeZone}
         today={today}
         weekStart={weekStart}
+        syncedWeekReview={Boolean(syncedReview)}
         isSunday={isSunday}
         dayLabel={formatLocalDay(timeZone, 'long',new Date(today+'T12:00:00Z'))}
         units={units}

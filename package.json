@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test:goals": "node --experimental-strip-types --test scripts/goal-workspace.test.mjs"
+    "test:goals": "node --experimental-strip-types --test scripts/goal-workspace.test.mjs",
+    "test:executive": "node --experimental-strip-types --test scripts/executive-domain.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
