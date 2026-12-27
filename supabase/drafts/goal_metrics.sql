@@ -33,7 +33,7 @@ CREATE TABLE public.goal_readings (
   PRIMARY KEY (goal_id, date)
 );
 ALTER TABLE public.goal_readings ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.goal_readings FROM anon, PUBLIC;
+REVOKE ALL ON public.goal_readings FROM anon, authenticated, PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.goal_readings TO authenticated;
 CREATE POLICY goal_readings_select ON public.goal_readings FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM public.goals g WHERE g.id = goal_id AND g.user_id = (select auth.uid())));
